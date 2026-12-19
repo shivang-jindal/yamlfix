@@ -1,0 +1,105 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, it } from "node:test";
+import { main } from "../src/main.ts";
+import type { MainDeps } from "../src/main.ts";
+
+const fixture = (name: string): string => fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url));
+
+function harness(overrides: Partial<MainDeps> = {}) {
+  const out: string[] = [];
+  const err: string[] = [];
+  const deps: Partial<MainDeps> = { log: (line) => out.push(line), error: (line) => err.push(line), ...overrides };
+  return { deps, out: () => out.join("\n"), err: () => err.join("\n") };
+}
+
+describe("main", () => {
+  it("prints fixed YAML to stdout and the report to stderr", () => {
+    const h = harness();
+    const original = readFileSync(fixture("dirty.yaml"), "utf8");
+    assert.equal(main([fixture("dirty.yaml")], h.deps), 0);
+    const fixed = h.out();
+    assert.match(fixed, /^name: demo$/m);
+    assert.match(fixed, /^  host: localhost$/m);
+    assert.ok(!fixed.includes("\t"));
+    assert.ok(!/[ \t]$/m.test(fixed));
+    assert.match(h.err(), /Fixed \(\d+\)/);
+    assert.match(h.err(), /duplicate key "level"/);
+    assert.equal(readFileSync(fixture("dirty.yaml"), "utf8"), original);
+  });
+
+  it("writes to --out instead of stdout", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "yamlfix-"));
+    const out = path.join(dir, "fixed.yaml");
+    const h = harness();
+    assert.equal(main([fixture("dirty.yaml"), "--out", out], h.deps), 0);
+    assert.equal(h.out(), "");
+    assert.match(readFileSync(out, "utf8"), /^name: demo$/m);
+    assert.match(h.err(), /wrote/);
+  });
+
+  it("refuses to overwrite the input file", () => {
+    const h = harness();
+    assert.equal(main([fixture("dirty.yaml"), "--out", fixture("dirty.yaml")], h.deps), 2);
+    assert.match(h.err(), /refusing to overwrite/);
+  });
+
+  it("--check exits 0 on a clean file", () => {
+    const h = harness();
+    assert.equal(main([fixture("clean.yaml"), "--check"], h.deps), 0);
+    assert.match(h.out(), /No problems found/);
+  });
+
+  it("--check exits 1 and writes nothing on a dirty file", () => {
+    const h = harness();
+    const original = readFileSync(fixture("dirty.yaml"), "utf8");
+    assert.equal(main([fixture("dirty.yaml"), "--check"], h.deps), 1);
+    assert.match(h.out(), /Would fix/);
+    assert.equal(readFileSync(fixture("dirty.yaml"), "utf8"), original);
+    assert.equal(h.err(), "");
+  });
+
+  it("keeps block scalar content in the fixed output", () => {
+    const h = harness();
+    assert.equal(main([fixture("block.yaml")], h.deps), 0);
+    const fixed = h.out();
+    assert.match(fixed, /^script: \|$/m);
+    assert.match(fixed, /\ttabbed content/);
+    assert.match(fixed, /^after: true$/m);
+  });
+
+  it("exits 2 when the file cannot be read", () => {
+    const h = harness();
+    assert.equal(main(["does-not-exist.yaml"], h.deps), 2);
+    assert.match(h.err(), /cannot read/);
+  });
+
+  it("exits 2 on usage errors", () => {
+    const h = harness();
+    assert.equal(main([fixture("clean.yaml"), "--check", "--out", "x.yaml"], h.deps), 2);
+  });
+
+  it("prints help and exits 0", () => {
+    const h = harness();
+    assert.equal(main(["--help"], h.deps), 0);
+    assert.match(h.out(), /Usage:/);
+  });
+
+  it("reads stdin when the file is -", () => {
+    const h = harness({ readFile: () => "a:\n\tb: 1\n" });
+    assert.equal(main(["-"], h.deps), 0);
+    assert.match(h.out(), /^  b: 1$/m);
+  });
+
+  it("writes through the injected writer", () => {
+    const written: Array<[string, string]> = [];
+    const h = harness({ writeFile: (file, content) => written.push([file, content]) });
+    assert.equal(main([fixture("clean.yaml"), "--out", "somewhere.yaml"], h.deps), 0);
+    assert.equal(written.length, 1);
+    assert.equal(written[0][0], "somewhere.yaml");
+    assert.match(written[0][1], /host: localhost/);
+  });
+});

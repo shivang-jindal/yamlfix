@@ -1,0 +1,7 @@
+name: demo
+server:
+    host: localhost
+	port: 3000   
+logging:
+  level: info
+  level: debug

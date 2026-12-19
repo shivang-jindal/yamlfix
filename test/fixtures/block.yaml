@@ -1,0 +1,5 @@
+script: |
+  echo "one"
+    echo "two"
+	tabbed content
+after: true
