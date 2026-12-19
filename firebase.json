@@ -1,0 +1,7 @@
+﻿{
+  "hosting": {
+    "target": "yamlfix",
+    "public": "site",
+    "ignore": ["firebase.json", "**/.*"]
+  }
+}
