@@ -25,7 +25,7 @@ Requires Node 24 or newer.
 ## Usage
 
 ```
-yamlfix <file> [--out file] [--check]
+yamlfix <file> [--out file] [--check] [--json]
 ```
 
 `<file>` can be `-` to read stdin.
@@ -34,7 +34,13 @@ yamlfix <file> [--out file] [--check]
 | --- | --- |
 | `--out <file>` | Write the fixed YAML there instead of stdout. Refuses to overwrite the input. |
 | `--check` | Write nothing. Exit 1 if there is anything to fix or report. |
+| `--json` | Print one machine-readable report instead of the text report. |
 | `--help`, `-h` | Show help. |
+
+`--json` prints `{ file, indentUnit, check, fixes, problems }` to stdout and
+nothing else. Without `--out` the fixed YAML is included as `fixed`; with
+`--out` the YAML is written to the file and the report carries `out` instead.
+With `--check` there is no fixed text at all - just what would change.
 
 Exit codes: `0` nothing to report (or fixed), `1` `--check` found problems,
 `2` usage or read error.

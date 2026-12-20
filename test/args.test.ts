@@ -23,6 +23,11 @@ describe("parseArgs", () => {
     assert.equal(parseArgs(["a.yaml", "--check"]).check, true);
   });
 
+  it("takes --json", () => {
+    assert.equal(parseArgs(["a.yaml", "--json"]).json, true);
+    assert.equal(parseArgs(["a.yaml"]).json, false);
+  });
+
   it("rejects --check together with --out", () => {
     assert.throws(() => parseArgs(["a.yaml", "--check", "--out", "b.yaml"]), UsageError);
   });

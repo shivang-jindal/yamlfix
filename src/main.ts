@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { HELP, parseArgs, UsageError } from "./args.ts";
 import { analyzeYaml } from "./analyze.ts";
-import { formatReport } from "./report.ts";
+import { formatJson, formatReport } from "./report.ts";
 
 export interface MainDeps {
   readFile: (file: string) => string;
@@ -60,8 +60,14 @@ export function main(argv: string[], overrides: Partial<MainDeps> = {}): number 
   const report = { file, unit: result.unit, fixes: result.fixes, problems: result.problems };
 
   if (options.check) {
-    deps.log(formatReport(report, true));
+    deps.log(options.json ? formatJson(report, { check: true, out: null, fixed: result.text }) : formatReport(report, true));
     return result.fixes.length + result.problems.length > 0 ? 1 : 0;
+  }
+
+  if (options.json) {
+    if (options.out) deps.writeFile(options.out, result.text);
+    deps.log(formatJson(report, { check: false, out: options.out, fixed: result.text }));
+    return 0;
   }
 
   const reportText = formatReport(report, false);

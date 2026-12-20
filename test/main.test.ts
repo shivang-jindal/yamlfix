@@ -102,4 +102,45 @@ describe("main", () => {
     assert.equal(written[0][0], "somewhere.yaml");
     assert.match(written[0][1], /host: localhost/);
   });
+
+  it("--json prints one report with fixes, problems and the fixed YAML", () => {
+    const h = harness();
+    assert.equal(main([fixture("dirty.yaml"), "--json"], h.deps), 0);
+    const report = JSON.parse(h.out());
+    assert.equal(report.check, false);
+    assert.equal(report.file, fixture("dirty.yaml"));
+    assert.ok(report.fixes.length > 0);
+    assert.ok(report.problems.some((problem: { message: string }) => problem.message.includes("duplicate key")));
+    assert.match(report.fixed, /^name: demo$/m);
+    assert.ok(!report.fixed.includes("\t"));
+    assert.equal(h.err(), "");
+  });
+
+  it("--json --check reports would-be fixes without the fixed text", () => {
+    const h = harness();
+    assert.equal(main([fixture("dirty.yaml"), "--json", "--check"], h.deps), 1);
+    const report = JSON.parse(h.out());
+    assert.equal(report.check, true);
+    assert.equal(report.fixed, undefined);
+    assert.ok(report.fixes.length > 0);
+  });
+
+  it("--json --check exits 0 on a clean file", () => {
+    const h = harness();
+    assert.equal(main([fixture("clean.yaml"), "--json", "--check"], h.deps), 0);
+    const report = JSON.parse(h.out());
+    assert.deepEqual(report.fixes, []);
+    assert.deepEqual(report.problems, []);
+  });
+
+  it("--json --out writes the YAML and reports the path instead of the text", () => {
+    const written: Array<[string, string]> = [];
+    const h = harness({ writeFile: (file, content) => written.push([file, content]) });
+    assert.equal(main([fixture("dirty.yaml"), "--json", "--out", "fixed.yaml"], h.deps), 0);
+    assert.equal(written.length, 1);
+    assert.equal(written[0][0], "fixed.yaml");
+    const report = JSON.parse(h.out());
+    assert.equal(report.out, "fixed.yaml");
+    assert.equal(report.fixed, undefined);
+  });
 });

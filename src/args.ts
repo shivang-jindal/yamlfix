@@ -2,6 +2,7 @@ export interface Options {
   file: string | null;
   out: string | null;
   check: boolean;
+  json: boolean;
   help: boolean;
 }
 
@@ -15,7 +16,7 @@ export class UsageError extends Error {
 export const HELP = `yamlfix - repair YAML indentation
 
 Usage:
-  yamlfix <file> [--out file] [--check]
+  yamlfix <file> [--out file] [--check] [--json]
 
 Arguments:
   <file>        YAML file to fix (use - to read stdin)
@@ -24,6 +25,8 @@ Options:
   --out <file>  Write the fixed YAML to this file instead of stdout
   --check       Do not write anything; exit 1 if there is anything to fix or
                 report
+  --json        Print one machine-readable report instead of the text report.
+                Without --out the fixed YAML is included in the report
   --help, -h    Show this help
 
 Fixes tab indentation (tabs become spaces), inconsistent indentation (every
@@ -42,7 +45,7 @@ Exit codes: 0 nothing to report (or fixed), 1 --check found problems, 2 usage
 or read error.`;
 
 export function parseArgs(argv: string[]): Options {
-  const options: Options = { file: null, out: null, check: false, help: false };
+  const options: Options = { file: null, out: null, check: false, json: false, help: false };
   const positional: string[] = [];
 
   for (let i = 0; i < argv.length; i++) {
@@ -56,6 +59,8 @@ export function parseArgs(argv: string[]): Options {
       if (!options.out) throw new UsageError("--out needs a file path");
     } else if (arg === "--check") {
       options.check = true;
+    } else if (arg === "--json") {
+      options.json = true;
     } else if (arg === "--help" || arg === "-h") {
       options.help = true;
     } else if (arg.startsWith("-") && arg !== "-") {

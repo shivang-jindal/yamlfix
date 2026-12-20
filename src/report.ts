@@ -7,6 +7,31 @@ export interface Report {
   problems: Problem[];
 }
 
+export interface JsonReport {
+  file: string;
+  indentUnit: number;
+  check: boolean;
+  fixes: Fix[];
+  problems: Problem[];
+  /** Present when the fixed YAML was written to a file. */
+  out?: string;
+  /** Present when the fixed YAML was not written anywhere; carries it instead. */
+  fixed?: string;
+}
+
+export function formatJson(report: Report, options: { check: boolean; out: string | null; fixed: string }): string {
+  const json: JsonReport = {
+    file: report.file,
+    indentUnit: report.unit,
+    check: options.check,
+    fixes: report.fixes,
+    problems: report.problems,
+  };
+  if (options.out) json.out = options.out;
+  else if (!options.check) json.fixed = options.fixed;
+  return JSON.stringify(json, null, 2);
+}
+
 export function formatReport(report: Report, check: boolean): string {
   const lines: string[] = [`yamlfix${check ? " --check" : ""}: ${report.file}`, `  indent unit: ${report.unit} spaces`];
 
