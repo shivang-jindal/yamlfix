@@ -17,9 +17,11 @@ export interface JsonReport {
   out?: string;
   /** Present when the fixed YAML was not written anywhere; carries it instead. */
   fixed?: string;
+  /** Present with --diff: unified before/after of the changes. */
+  diff?: string;
 }
 
-export function formatJson(report: Report, options: { check: boolean; out: string | null; fixed: string }): string {
+export function formatJson(report: Report, options: { check: boolean; out: string | null; fixed: string; diff?: string }): string {
   const json: JsonReport = {
     file: report.file,
     indentUnit: report.unit,
@@ -29,6 +31,7 @@ export function formatJson(report: Report, options: { check: boolean; out: strin
   };
   if (options.out) json.out = options.out;
   else if (!options.check) json.fixed = options.fixed;
+  if (options.diff) json.diff = options.diff;
   return JSON.stringify(json, null, 2);
 }
 

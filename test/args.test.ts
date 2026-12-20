@@ -28,6 +28,11 @@ describe("parseArgs", () => {
     assert.equal(parseArgs(["a.yaml"]).json, false);
   });
 
+  it("takes --diff", () => {
+    assert.equal(parseArgs(["a.yaml", "--diff"]).diff, true);
+    assert.equal(parseArgs(["a.yaml"]).diff, false);
+  });
+
   it("rejects --check together with --out", () => {
     assert.throws(() => parseArgs(["a.yaml", "--check", "--out", "b.yaml"]), UsageError);
   });

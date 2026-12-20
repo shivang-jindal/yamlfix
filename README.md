@@ -2,15 +2,69 @@
 
 Repair YAML indentation.
 
-YAML breaks in silence: one tab where a space should be, a block indented by
-three spaces instead of two, a duplicate key that quietly keeps the last value.
-`yamlfix` normalizes indentation line by line, reports what it changed and what
-looks structurally wrong, and never touches the places where indentation is
-data - block scalars (`|` and `>`), multi-line quoted scalars and multi-line
-flow collections.
+## What it solves
+
+YAML breaks in silence:
+
+```yaml
+server:
+    host: localhost
+	port: 3000
+```
+
+One tab where a space should be, a block indented by four spaces instead of
+two, a duplicate key that quietly keeps the last value - and the app either
+fails with a message about the wrong line or, worse, starts with the wrong
+config. `yamlfix` normalizes indentation line by line, reports what it changed
+and what looks structurally wrong, and never touches the places where
+indentation is data - block scalars (`|` and `>`), multi-line quoted scalars and
+multi-line flow collections.
 
 It is a line-based sanity checker, not a YAML parser, and it does not pretend
 to be one.
+
+## Before / after
+
+Before - a hand-edited `config.yaml`:
+
+```yaml
+name: demo
+server:
+    host: localhost
+	port: 3000   
+logging:
+  level: info
+  level: debug
+```
+
+After - `yamlfix config.yaml --check`:
+
+```
+yamlfix --check: config.yaml
+  indent unit: 2 spaces
+
+Would fix (3):
+  line 3: indentation 4 -> 2
+  line 4: trailing spaces removed
+  line 4: tab indentation replaced with 2 spaces
+
+Problems (2):
+  line 4: indentation 2 does not match an open block; treated as level 2
+  line 7: duplicate key "level" (first at line 6); YAML keeps the last value
+```
+
+`yamlfix config.yaml` writes the fixed YAML; `yamlfix config.yaml --diff`
+shows the exact before/after lines instead.
+
+## When to use it
+
+- Kubernetes manifests, CI workflows or `docker-compose.yml` fail with a YAML
+  error and you cannot see the tab.
+- A file was copied between editors and mixed tabs with spaces.
+- You suspect a duplicate key is silently overriding a value.
+- You want a pre-commit check: `yamlfix x.yaml --check` exits 1 on anything to
+  fix or report.
+- You want to review the change before applying it: `--diff`.
 
 ## Install
 
@@ -25,7 +79,7 @@ Requires Node 24 or newer.
 ## Usage
 
 ```
-yamlfix <file> [--out file] [--check] [--json]
+yamlfix <file> [--out file] [--check] [--json] [--diff]
 ```
 
 `<file>` can be `-` to read stdin.
@@ -35,12 +89,14 @@ yamlfix <file> [--out file] [--check] [--json]
 | `--out <file>` | Write the fixed YAML there instead of stdout. Refuses to overwrite the input. |
 | `--check` | Write nothing. Exit 1 if there is anything to fix or report. |
 | `--json` | Print one machine-readable report instead of the text report. |
+| `--diff` | Print a unified diff of the changes to stdout instead of the fixed YAML. |
 | `--help`, `-h` | Show help. |
 
 `--json` prints `{ file, indentUnit, check, fixes, problems }` to stdout and
 nothing else. Without `--out` the fixed YAML is included as `fixed`; with
 `--out` the YAML is written to the file and the report carries `out` instead.
-With `--check` there is no fixed text at all - just what would change.
+With `--check` there is no fixed text at all - just what would change. With
+`--diff` the report also carries the unified diff as `diff`.
 
 Exit codes: `0` nothing to report (or fixed), `1` `--check` found problems,
 `2` usage or read error.
@@ -136,6 +192,7 @@ logging:
 src/
   analyze.ts  line splitting, block/quote/flow classification, indent
               normalization, duplicate-key scopes, sanity checks
+  diff.ts     unified before/after diff for --diff
   report.ts   the text report
   args.ts     argument parsing and --help
   main.ts     orchestration, --check, output handling

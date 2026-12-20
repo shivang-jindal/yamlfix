@@ -103,6 +103,50 @@ describe("main", () => {
     assert.match(written[0][1], /host: localhost/);
   });
 
+  it("--diff prints the changes as a unified diff instead of the fixed YAML", () => {
+    const h = harness();
+    assert.equal(main([fixture("dirty.yaml"), "--diff"], h.deps), 0);
+    const out = h.out();
+    assert.match(out, /^--- dirty\.yaml$/m);
+    assert.match(out, /^\+\+\+ dirty\.yaml \(fixed\)$/m);
+    assert.match(out, /^@@ /m);
+    assert.match(out, /^-\s{4}host: localhost$/m);
+    assert.match(out, /^\+\s{2}host: localhost$/m);
+    assert.match(out, /^-\tport: 3000\s+$/m);
+    assert.match(out, /^\+  port: 3000$/m);
+    assert.match(h.err(), /Fixed/);
+  });
+
+  it("--diff with --out writes the file and still prints the diff", () => {
+    const written: Array<[string, string]> = [];
+    const h = harness({ writeFile: (file, content) => written.push([file, content]) });
+    assert.equal(main([fixture("dirty.yaml"), "--diff", "--out", "fixed.yaml"], h.deps), 0);
+    assert.equal(written.length, 1);
+    assert.match(h.out(), /^@@ /m);
+    assert.match(h.err(), /wrote/);
+  });
+
+  it("--diff prints nothing for a clean file", () => {
+    const h = harness();
+    assert.equal(main([fixture("clean.yaml"), "--diff"], h.deps), 0);
+    assert.equal(h.out(), "");
+  });
+
+  it("--json --diff includes the diff in the report", () => {
+    const h = harness();
+    assert.equal(main([fixture("dirty.yaml"), "--json", "--diff"], h.deps), 0);
+    const report = JSON.parse(h.out());
+    assert.match(report.diff, /^--- /);
+    assert.match(report.diff, /^\+  port: 3000$/m);
+  });
+
+  it("--check --diff prints the report and the diff", () => {
+    const h = harness();
+    assert.equal(main([fixture("dirty.yaml"), "--check", "--diff"], h.deps), 1);
+    assert.match(h.out(), /Would fix/);
+    assert.match(h.out(), /^@@ /m);
+  });
+
   it("--json prints one report with fixes, problems and the fixed YAML", () => {
     const h = harness();
     assert.equal(main([fixture("dirty.yaml"), "--json"], h.deps), 0);
